@@ -190,6 +190,10 @@ func main() {
 	http.HandleFunc("/health", metricsMiddleware(healthHandler))
 	http.HandleFunc("/ready", metricsMiddleware(readyHandler))
 	http.HandleFunc("/metrics", promhttp.Handler().ServeHTTP)
+
+	// Expose API routes under /api so the frontend can call /api/* consistently
+	http.HandleFunc("/api/health", metricsMiddleware(healthHandler))
+	http.HandleFunc("/api/ready", metricsMiddleware(readyHandler))
 	http.HandleFunc("/api/users/", metricsMiddleware(proxyHandler))
 	http.HandleFunc("/api/users", metricsMiddleware(proxyHandler))
 	

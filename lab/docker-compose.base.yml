@@ -1,0 +1,38 @@
+services:
+  database:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-user_service}
+      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+
+  user-service:
+    depends_on:
+      - database
+      - redis
+
+  api-gateway:
+    depends_on:
+      - user-service
+      - database
+      - redis
+
+  frontend:
+    depends_on:
+      - api-gateway
+
+volumes:
+  db_data:
+  redis_data:

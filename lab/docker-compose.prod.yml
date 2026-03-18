@@ -1,0 +1,30 @@
+services:
+  user-service:
+    image: user-service:latest
+    env_file:
+      - ./apps/user-service/.env
+    ports:
+      - "${USER_SERVICE_PORT:-8000}:8000"
+    depends_on:
+      - database
+      - redis
+
+  api-gateway:
+    image: api-gateway:latest
+    env_file:
+      - ./apps/api-gateway/.env
+    ports:
+      - "${API_GATEWAY_PORT:-8001}:8001"
+    depends_on:
+      - user-service
+      - database
+      - redis
+
+  frontend:
+    image: frontend:latest
+    env_file:
+      - ./apps/frontend/.env.production
+    ports:
+      - "${FRONTEND_PORT:-3000}:80"
+    depends_on:
+      - api-gateway
