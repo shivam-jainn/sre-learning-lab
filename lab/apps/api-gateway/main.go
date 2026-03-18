@@ -15,10 +15,10 @@ import (
 
 // Configuration
 type Config struct {
-	Port            string
-	UserServiceURL  string
-	RedisURL        string
-	Environment     string
+	Port           string
+	UserServiceURL string
+	RedisURL       string
+	Environment    string
 }
 
 // Metrics
@@ -63,14 +63,14 @@ type APIResponse struct {
 func metricsMiddleware(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
-		
+
 		// Create response wrapper to capture status
 		rw := &responseWriter{ResponseWriter: w, status: http.StatusOK}
-		
+
 		next(rw, r)
-		
+
 		duration := time.Since(start).Seconds()
-		
+
 		httpRequestsTotal.WithLabelValues(r.Method, r.URL.Path, fmt.Sprintf("%d", rw.status)).Inc()
 		httpRequestDuration.WithLabelValues(r.Method, r.URL.Path).Observe(duration)
 	}
@@ -100,13 +100,13 @@ func readyHandler(w http.ResponseWriter, r *http.Request) {
 	// Check dependencies
 	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 	defer cancel()
-	
+
 	// Check user service
 	userServiceURL := os.Getenv("USER_SERVICE_URL")
 	if userServiceURL == "" {
 		userServiceURL = "http://user-service:8000"
 	}
-	
+
 	req, _ := http.NewRequestWithContext(ctx, "GET", userServiceURL+"/health", nil)
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil || resp.StatusCode != 200 {
@@ -118,7 +118,7 @@ func readyHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	resp.Body.Close()
-	
+
 	w.WriteHeader(http.StatusOK)
 	json.NewEncoder(w).Encode(APIResponse{
 		Success: true,
@@ -131,11 +131,11 @@ func proxyHandler(w http.ResponseWriter, r *http.Request) {
 	if userServiceURL == "" {
 		userServiceURL = "http://user-service:8000"
 	}
-	
+
 	// Proxy request to user service
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
-	
+
 	targetURL := userServiceURL + r.URL.Path
 	req, err := http.NewRequestWithContext(ctx, r.Method, targetURL, r.Body)
 	if err != nil {
@@ -143,14 +143,14 @@ func proxyHandler(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(APIResponse{Success: false, Error: "failed to create request"})
 		return
 	}
-	
+
 	// Copy headers
 	for key, values := range r.Header {
 		for _, value := range values {
 			req.Header.Add(key, value)
 		}
 	}
-	
+
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		w.WriteHeader(http.StatusBadGateway)
@@ -158,7 +158,7 @@ func proxyHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer resp.Body.Close()
-	
+
 	// Copy response
 	for key, values := range resp.Header {
 		for _, value := range values {
@@ -166,7 +166,7 @@ func proxyHandler(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	w.WriteHeader(resp.StatusCode)
-	
+
 	// Copy body
 	buf := make([]byte, 1024)
 	for {
@@ -185,7 +185,7 @@ func main() {
 	if port == "" {
 		port = "8080"
 	}
-	
+
 	// Routes
 	http.HandleFunc("/health", metricsMiddleware(healthHandler))
 	http.HandleFunc("/ready", metricsMiddleware(readyHandler))
@@ -196,7 +196,7 @@ func main() {
 	http.HandleFunc("/api/ready", metricsMiddleware(readyHandler))
 	http.HandleFunc("/api/users/", metricsMiddleware(proxyHandler))
 	http.HandleFunc("/api/users", metricsMiddleware(proxyHandler))
-	
+
 	log.Printf("API Gateway starting on port %s", port)
 	log.Fatal(http.ListenAndServe(":"+port, nil))
 }
